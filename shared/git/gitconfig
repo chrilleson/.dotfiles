@@ -23,3 +23,5 @@
 # Create ~/.gitconfig-local with user details and editor preferences
 [include]
 	path = ~/.gitconfig-local
+[credential]
+	helper = osxkeychain
