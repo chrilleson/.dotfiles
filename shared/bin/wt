@@ -5,7 +5,10 @@
 #   wt new [TITLE] [-r REPO] [-i ISSUE]
 #                              create <workspace>/.worktrees/<repo>/<slug> on a new branch <slug>;
 #                              with an issue (-i 42, or #42 as the title) the slug starts with its
-#                              number and Claude is told to read it and document the work on it
+#                              number and Claude is told to read it and document the work on it;
+#                              if the issue already has a task, that task is resumed instead
+#   wt resume [SLUG]           go back to a task (pick one without SLUG): switch to its Rex
+#                              session, or open a new one where Claude continues its last chat
 #   wt rm [SLUG] [-f]          remove a worktree (the current one without SLUG), its session,
 #                              and its branch if the PR was merged; -f skips the safety checks
 #   wt gc                      wt rm every worktree whose PR is merged, then pick others to remove;
@@ -191,6 +194,11 @@ cmd_new() {
     url=$(sed -n 2p <<<"$info")
     [ -n "$title" ] || title=$(sed -n 1p <<<"$info")
     echo "Issue: #$issue $(sed -n 1p <<<"$info")"
+    local existing; existing=$(issue_worktree "$main" "$issue")
+    if [ -n "$existing" ]; then
+      echo "wt: #$issue already has a task, resuming it"
+      resume "$existing"; return
+    fi
   fi
   local slug; slug=$(slugify "$title")
   [ -n "$issue" ] && slug=$(slugify "$issue $title")
@@ -218,10 +226,10 @@ cmd_new() {
 }
 
 # The task's session: a tab with Claude Code (after the setup) and a tab with a shell.
-open_session() {  # LABEL WORKTREE
+open_session() {  # LABEL WORKTREE [--resume]
   if has_rex; then
     local created id
-    created=$(rex new "$1" --window claude --cwd "$2" --json -- "$SELF" _start)
+    created=$(rex new "$1" --window claude --cwd "$2" --json -- "$SELF" _start ${3:-})
     id=$(jq -r .session_id <<<"$created")
     [[ $id == session:* ]] || die "couldn't read the new Rex session: $created"
     # Claude may rename the session, so it's found again by its ID
@@ -232,20 +240,25 @@ open_session() {  # LABEL WORKTREE
       echo "wt: opened Rex session $1 (it's in the sidebar)"
   elif command -v tmux >/dev/null; then
     local name=${1//[.:]/_}
-    tmux new-session -d -s "$name" -n claude -c "$2" "$SELF _start"
+    tmux new-session -d -s "$name" -n claude -c "$2" "$SELF _start ${3:-}"
     tmux new-window -d -t "$name" -n shell -c "$2"
     if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$name"; else tmux attach -t "$name"; fi
   else
-    echo "wt: no Rex or tmux; run: cd $2 && $SELF _start"
+    echo "wt: no Rex or tmux; run: cd $2 && $SELF _start ${3:-}"
   fi
 }
 
 # Runs in the task's session: setup, then Claude Code, then a shell. A failed setup
-# skips Claude and leaves the shell, to fix it by hand.
+# skips Claude and leaves the shell, to fix it by hand. With --resume (the setup ran
+# when the task was made) Claude continues the worktree's last chat, if it has one.
 cmd_start() {
   local main issue; main=$(main_checkout .)
   issue=$(git config "branch.$(git branch --show-current).wtIssue" || true)
-  if run_hook setup "$main" "$PWD"; then
+  # Claude Code keeps a folder's chats in ~/.claude/projects/<the path, non-alphanumerics as ->
+  if [ "${1:-}" = --resume ] &&
+     compgen -G "$HOME/.claude/projects/$(sed 's/[^a-zA-Z0-9]/-/g' <<<"$PWD")/*.jsonl" >/dev/null; then
+    claude --continue || true
+  elif [ "${1:-}" = --resume ] || run_hook setup "$main" "$PWD"; then
     if [ -n "$issue" ]; then claude "$(issue_brief "$main" "$issue")" || true
     else claude || true
     fi
@@ -370,6 +383,59 @@ cmd_rm() {
   remove "$wt" "$force"
 }
 
+# The worktree of the repo's task for ISSUE, if it has one.
+issue_worktree() {  # MAIN ISSUE
+  local branch
+  # git lowercases the key: branch.<branch>.wtissue
+  branch=$(git -C "$1" config --get-regexp '^branch\..*\.wtissue$' 2>/dev/null |
+    awk -v n="$2" '$2 == n { sub(/^branch\./, "", $1); sub(/\.wtissue$/, "", $1); print $1; exit }')
+  [ -n "$branch" ] || return 0
+  git -C "$1" worktree list --porcelain |
+    awk -v b="refs/heads/$branch" '/^worktree /{ wt = substr($0, 10) } $0 == "branch " b { print wt; exit }'
+}
+
+# Back to a task: its open Rex (or tmux) session, or a new one continuing Claude's chat.
+resume() {  # WORKTREE
+  local wt=$1 main branch name id
+  main=$(main_checkout "$wt") || die "$wt isn't a git worktree"
+  branch=$(git -C "$wt" branch --show-current)
+  name=$(label "$(basename "$main")" "$(basename "$wt")")
+  if has_rex; then
+    id=$(task_sessions "$main" "$branch" "$wt" | grep -Fx -f <(rex ls -q) | head -1 || true)
+    if [ -n "$id" ]; then
+      rex do session.select session_id="$id" >/dev/null 2>&1 ||
+        echo "wt: $name is open in Rex (it's in the sidebar)"
+      return
+    fi
+  elif command -v tmux >/dev/null && tmux has-session -t "=${name//[.:]/_}" 2>/dev/null; then
+    if [ -n "${TMUX:-}" ]; then tmux switch-client -t "=${name//[.:]/_}"; else tmux attach -t "=${name//[.:]/_}"; fi
+    return
+  fi
+  open_session "$name" "$wt" --resume
+}
+
+cmd_resume() {
+  local slug=${1:-} wt main
+  if [ -n "$slug" ]; then
+    if main=$(main_checkout .); then
+      wt="$(dirname "$main")/.worktrees/$(basename "$main")/$slug"
+    else
+      wt=$(all_worktrees | awk -v s="$slug" -F/ '$NF == s' | head -1)
+    fi
+    [ -n "$wt" ] && [ -d "$wt" ] || die "no task $slug"
+  else
+    [ -n "$(all_worktrees)" ] || { echo "No worktree tasks."; return; }
+    wt=$(while IFS= read -r wt; do
+        main=$(main_checkout "$wt") || continue
+        local issue; issue=$(git -C "$main" config "branch.$(git -C "$wt" branch --show-current).wtIssue" || true)
+        printf '%s\t%s %s\n' "$wt" "$(label "$(basename "$main")" "$(basename "$wt")")" "${issue:+#$issue}"
+      done < <(all_worktrees) |
+      fzf --prompt "Resume: " --height 40% --reverse --delimiter '\t' --with-nth 2 | cut -f1)
+    [ -n "$wt" ] || exit 0
+  fi
+  resume "$wt"
+}
+
 # Why a worktree isn't safe to remove, e.g. "uncommitted changes, 2 unpushed commits".
 unsafe() {  # MAIN WORKTREE BRANCH
   local why="" n
@@ -470,6 +536,7 @@ case ${1:-} in
   rm) shift; cmd_rm "$@" ;;
   gc) cmd_gc ;;
   ls) cmd_ls ;;
-  _start) cmd_start ;;
-  *) sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 1 ;;
+  resume) shift; cmd_resume "$@" ;;
+  _start) shift; cmd_start "$@" ;;
+  *) sed -n '2,21p' "$SELF" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 1 ;;
 esac

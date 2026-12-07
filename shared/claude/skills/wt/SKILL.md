@@ -37,7 +37,13 @@ the worktree, and opens the Rex session, where Claude reads the issue and docume
 work on it. Tell the user the session's name; they switch to it in Rex's sidebar.
 
 Start several tasks by running it once per issue. Don't pass a title unless the user
-wants one.
+wants one. If the issue already has a task, `wt new -i` resumes that task instead of
+making a second one.
+
+## Resume a task
+
+`wt resume <slug>` goes back to a task: it switches to the task's Rex session if it's
+open, or opens a new one where Claude continues the task's last chat.
 
 ## Check on tasks
 
