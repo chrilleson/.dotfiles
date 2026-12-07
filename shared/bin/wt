@@ -44,13 +44,17 @@ label() { local repo=$1; while [[ $repo == .* ]]; do repo=${repo#.}; done; echo 
 
 has_rex() { command -v rex >/dev/null && rex ls >/dev/null 2>&1; }
 
-# Every worktree wt made, as paths.
+# Every worktree wt made, as paths: .worktrees/<repo>/<slug> folders that are worktrees
+# (not the folders inside a worktree something else put straight in .worktrees/).
 all_worktrees() {
-  local root
+  local root d
   for root in $WT_ROOTS; do
     [ -d "$root/.worktrees" ] || continue
-    find "$root/.worktrees" -mindepth 2 -maxdepth 2 -type d
+    find "$root/.worktrees" -mindepth 2 -maxdepth 2 -type d | while IFS= read -r d; do
+      [ -e "$d/.git" ] && [ ! -e "$(dirname "$d")/.git" ] && echo "$d"
+    done
   done
+  return 0
 }
 
 export_env() {  # MAIN WORKTREE
