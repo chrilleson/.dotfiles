@@ -10,7 +10,9 @@
 #   wt resume [SLUG]           go back to a task (pick one without SLUG): switch to its Rex
 #                              session, or open a new one where Claude continues its last chat
 #   wt rm [SLUG] [-f]          remove a worktree (the current one without SLUG), its session,
-#                              and its branch if the PR was merged; -f skips the safety checks
+#                              and its branch if the PR was merged; -f skips the safety checks;
+#                              outside a task, pick the tasks to remove (like gc, but merged
+#                              ones too are only removed if picked)
 #   wt gc                      wt rm every worktree whose PR is merged, then pick others to remove;
 #                              or sessions left from tasks whose worktree is gone to close
 #   wt ls                      list the worktrees
@@ -376,7 +378,9 @@ cmd_rm() {
     local main; main=$(main_checkout .) || die "run it in the repo, or without SLUG in the worktree"
     wt="$(dirname "$main")/.worktrees/$(basename "$main")/$slug"
   else
-    wt=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a worktree"
+    wt=$(git rev-parse --show-toplevel 2>/dev/null) || wt=""
+    # Outside a task: pick what to remove, from every task
+    if [[ $wt != */.worktrees/*/* ]]; then cmd_gc --pick; return; fi
   fi
   [ -d "$wt" ] || die "no worktree at $wt"
   [[ $wt == */.worktrees/*/* ]] || die "$wt wasn't made by wt"
@@ -447,15 +451,16 @@ unsafe() {  # MAIN WORKTREE BRANCH
 
 # Removes the tasks whose PR is merged, then asks which of the others to remove too, and
 # which sessions left from removed tasks to close.
+# With --pick (wt rm outside a task) merged tasks are picked too, not removed right away.
 cmd_gc() {
-  local wt main branch state name why id todo=() rest=() close=""
+  local pick=${1:-} wt main branch state name why id todo=() rest=() close=""
   while IFS= read -r wt; do
     main=$(main_checkout "$wt") || continue
     branch=$(git -C "$wt" branch --show-current)
     state=$(pr_state "$main" "$branch")
     name=$(label "$(basename "$main")" "$(basename "$wt")")
-    if [ "$state" = MERGED ]; then todo+=("$wt"$'\t'); continue; fi
-    why=$(unsafe "$main" "$wt" "$branch")
+    if [ "$state" = MERGED ] && [ -z "$pick" ]; then todo+=("$wt"$'\t'); continue; fi
+    why=""; [ "$state" = MERGED ] || why=$(unsafe "$main" "$wt" "$branch")  # merged: nothing to lose
     state=$(tr '[:upper:]' '[:lower:]' <<<"${state:-none}")
     rest+=("$wt"$'\t'"$name"$'\t'"PR: $state${why:+, $why}"$'\t'"$why")
   done < <(all_worktrees)

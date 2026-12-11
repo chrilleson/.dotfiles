@@ -83,8 +83,8 @@ end
 for _, a in ipairs{
   { "wt_new", "New Worktree Task", "new" },
   { "wt_resume", "Resume Worktree Task", "resume" },
-  { "wt_rm", "Remove Worktree Task", "rm" },
-  { "wt_gc", "Clean Up Merged Tasks", "gc", true },
+  { "wt_rm", "Remove This Task", "rm" },
+  { "wt_gc", "Clean Up Tasks…", "gc", true },
   { "wt_ls", "List Worktree Tasks", "ls", true },
 } do
   rex.action{
