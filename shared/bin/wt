@@ -259,10 +259,10 @@ cmd_start() {
   # Claude Code keeps a folder's chats in ~/.claude/projects/<the path, non-alphanumerics as ->
   if [ "${1:-}" = --resume ] &&
      compgen -G "$HOME/.claude/projects/$(sed 's/[^a-zA-Z0-9]/-/g' <<<"$PWD")/*.jsonl" >/dev/null; then
-    claude --continue || true
+    claude --chrome --continue || true
   elif [ "${1:-}" = --resume ] || run_hook setup "$main" "$PWD"; then
-    if [ -n "$issue" ]; then claude "$(issue_brief "$main" "$issue")" || true
-    else claude || true
+    if [ -n "$issue" ]; then claude --chrome "$(issue_brief "$main" "$issue")" || true
+    else claude --chrome || true
     fi
   else
     echo "wt: setup failed; fix it here, then run claude"
