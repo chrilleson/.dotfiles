@@ -33,6 +33,16 @@
       path: shared/bin/wt
       if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
       create: true
+    # Claude Code with a profile (account) per folder: shared/claude/profiles. In its own
+    # folder, first on PATH (see the zshrc), as Claude Code's installer uses ~/.local/bin.
+    ~/.local/share/dotfiles/bin/claude:
+      path: shared/bin/claude
+      if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
+      create: true
+    ~/.local/bin/claude-profile:
+      path: shared/bin/claude-profile
+      if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
+      create: true
     # and the Claude Code skill for making issues and starting tasks with it
     ~/.claude/skills/wt:
       path: shared/claude/skills/wt

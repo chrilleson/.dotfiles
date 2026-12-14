@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# claude: Claude Code with the profile (account) for this folder, from the dotfiles'
+# shared/claude/profiles, and the shared settings in shared/claude/settings.json.
+# CLAUDE_PROFILE=<name> (what the claude-<name> aliases set) picks a profile; a
+# CLAUDE_CONFIG_DIR that's already set wins over the folder.
+set -euo pipefail
+
+self=$(realpath "${BASH_SOURCE[0]}")
+here=$(dirname "$self")
+
+# The real claude: the next one on PATH that isn't this script.
+real="" d=""
+IFS=:
+for d in $PATH; do
+  if [ -x "$d/claude" ] && [ "$(realpath "$d/claude")" != "$self" ]; then real="$d/claude"; break; fi
+done
+unset IFS
+[ -n "$real" ] || { echo "claude: Claude Code isn't installed" >&2; exit 127; }
+
+if [ -n "${CLAUDE_PROFILE:-}" ]; then
+  export CLAUDE_CONFIG_DIR="$HOME/.claude-$CLAUDE_PROFILE"
+elif [ -z "${CLAUDE_CONFIG_DIR:-}" ] && p=$("$here/claude-profile" 2>/dev/null); then
+  export CLAUDE_CONFIG_DIR="${p#*$'\t'}"
+fi
+
+# A new profile shares the skills in ~/.claude/skills.
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/skills" ] && [ -d "$HOME/.claude/skills" ]; then
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  ln -s "$HOME/.claude/skills" "$CLAUDE_CONFIG_DIR/skills"
+fi
+
+exec "$real" --settings "$here/../claude/settings.json" "$@"

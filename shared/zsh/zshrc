@@ -12,7 +12,9 @@ setopt AUTO_CD INTERACTIVE_COMMENTS
 
 # --- paths ---
 typeset -U path   # dedupe PATH
-path=(~/.local/bin ~/.local/share/bun/bin ~/go/bin $path)
+# ~/.local/share/dotfiles/bin first: commands that wrap one of the same name, like the
+# dotfiles' claude, which picks a Claude Code account by folder
+path=(~/.local/share/dotfiles/bin ~/.local/bin ~/.local/share/bun/bin ~/go/bin $path)
 
 # --- XDG-compliant tool locations ---
 export BUN_INSTALL=~/.local/share/bun
@@ -63,6 +65,15 @@ alias ...='cd ../..'
 alias ....='cd ../../..'
 alias .....='cd ../../../..'
 alias ......='cd ../../../../..'
+# Claude Code: claude-<profile> for each profile in the dotfiles' shared/claude/profiles
+# (plain `claude` picks the profile from the folder)
+if command -v claude-profile >/dev/null; then
+  # (CLAUDE_CONFIG_DIR too, for where claude isn't the dotfiles' wrapper)
+  for p in $(claude-profile --list); do
+    alias "claude-$p=CLAUDE_PROFILE=$p CLAUDE_CONFIG_DIR=\$HOME/.claude-$p claude"
+  done
+  unset p
+fi
 # colorized grep
 alias grep='grep --color=auto'
 alias fgrep='fgrep --color=auto'

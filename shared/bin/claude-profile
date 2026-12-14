@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# claude-profile [DIR]   the Claude Code profile for DIR (default: here), as
+#                        "NAME<tab>CONFIG_DIR": the one of the longest folder holding DIR,
+#                        else the `*` one; fails if neither
+# claude-profile --list  the profile names
+# Profiles are in the dotfiles' shared/claude/profiles.
+set -euo pipefail
+
+conf="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../claude/profiles"
+
+# "NAME<tab>FOLDER" lines, with ~ expanded and comments dropped
+profiles() {
+  sed 's/#.*//' "$conf" | awk -v home="$HOME" 'NF >= 2 { sub(/^~/, home, $2); print $1 "\t" $2 }'
+}
+
+if [ "${1:-}" = --list ]; then profiles | cut -f1 | awk '!seen[$0]++'; exit; fi
+
+dir=$(cd "${1:-.}" && pwd -P)
+best="" len=-1
+while IFS=$'\t' read -r name folder; do
+  if [ "$folder" = "*" ]; then [ -n "$best" ] || best=$name; continue; fi
+  folder=${folder%/}
+  case "$dir/" in
+    "$folder"/*) if [ ${#folder} -gt $len ]; then best=$name len=${#folder}; fi ;;
+  esac
+done < <(profiles)
+[ -n "$best" ] || exit 1
+printf '%s\t%s\n' "$best" "$HOME/.claude-$best"

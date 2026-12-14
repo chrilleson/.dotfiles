@@ -1,0 +1,9 @@
+# Claude Code profiles (accounts). `claude` uses the profile of the longest folder below
+# that holds the current folder (or the `*` one, anywhere else); claude-<profile> picks one. Each profile keeps its login,
+# chats, memory and own settings in ~/.claude-<profile>. Both get settings.json from here
+# (loaded with --settings) and the skills in ~/.claude/skills.
+#
+# profile   folder
+work        ~/dev/repositories/warmare
+personal    ~/dev/repositories/personal
+personal    *
