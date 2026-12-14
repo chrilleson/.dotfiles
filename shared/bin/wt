@@ -256,9 +256,12 @@ open_session() {  # LABEL WORKTREE [--resume]
 cmd_start() {
   local main issue; main=$(main_checkout .)
   issue=$(git config "branch.$(git branch --show-current).wtIssue" || true)
-  # Claude Code keeps a folder's chats in ~/.claude/projects/<the path, non-alphanumerics as ->
+  # Claude Code keeps a folder's chats in <config dir>/projects/<the path, non-alphanumerics
+  # as ->, and the config dir is the folder's profile's (see claude-profile in the dotfiles).
+  local config=${CLAUDE_CONFIG_DIR:-}
+  [ -n "$config" ] || config=$(claude-profile 2>/dev/null | cut -f2) || true
   if [ "${1:-}" = --resume ] &&
-     compgen -G "$HOME/.claude/projects/$(sed 's/[^a-zA-Z0-9]/-/g' <<<"$PWD")/*.jsonl" >/dev/null; then
+     compgen -G "${config:-$HOME/.claude}/projects/$(sed 's/[^a-zA-Z0-9]/-/g' <<<"$PWD")/*.jsonl" >/dev/null; then
     claude --chrome --continue || true
   elif [ "${1:-}" = --resume ] || run_hook setup "$main" "$PWD"; then
     if [ -n "$issue" ]; then claude --chrome "$(issue_brief "$main" "$issue")" || true
