@@ -48,6 +48,16 @@
       path: shared/claude/skills/wt
       if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
       create: true
+    # the unslop skill, and the CLAUDE.md that has every session load it. The claude
+    # wrapper links this CLAUDE.md into each ~/.claude-<profile>.
+    ~/.claude/skills/unslop:
+      path: shared/claude/skills/unslop
+      if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
+      create: true
+    ~/.claude/CLAUDE.md:
+      path: shared/claude/CLAUDE.md
+      if: '[ "$(uname)" = "Darwin" ] || [ "$(uname)" = "Linux" ]'
+      create: true
 
     # PowerShell 7 profile (Windows)
     ~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1:

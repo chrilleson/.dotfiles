@@ -28,5 +28,10 @@ if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/skills" ] && [ 
   mkdir -p "$CLAUDE_CONFIG_DIR"
   ln -s "$HOME/.claude/skills" "$CLAUDE_CONFIG_DIR/skills"
 fi
+# And the CLAUDE.md in ~/.claude, unless the profile has its own.
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/CLAUDE.md" ] && [ -e "$HOME/.claude/CLAUDE.md" ]; then
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  ln -s "$HOME/.claude/CLAUDE.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+fi
 
 exec "$real" --settings "$here/../claude/settings.json" "$@"
