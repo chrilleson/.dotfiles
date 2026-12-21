@@ -1,4 +1,5 @@
 {
+  "terminal.integrated.enableImages": true,
   "explorer.confirmDelete": false,
   "git.confirmSync": false,
   "git.autofetch": true,
