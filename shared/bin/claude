@@ -24,12 +24,12 @@ elif [ -z "${CLAUDE_CONFIG_DIR:-}" ] && p=$("$here/claude-profile" 2>/dev/null);
 fi
 
 # A new profile shares the skills in ~/.claude/skills.
-if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/skills" ] && [ -d "$HOME/.claude/skills" ]; then
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/skills" ] && [ ! -L "$CLAUDE_CONFIG_DIR/skills" ] && [ -d "$HOME/.claude/skills" ]; then
   mkdir -p "$CLAUDE_CONFIG_DIR"
   ln -s "$HOME/.claude/skills" "$CLAUDE_CONFIG_DIR/skills"
 fi
 # And the CLAUDE.md in ~/.claude, unless the profile has its own.
-if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/CLAUDE.md" ] && [ -e "$HOME/.claude/CLAUDE.md" ]; then
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ ! -e "$CLAUDE_CONFIG_DIR/CLAUDE.md" ] && [ ! -L "$CLAUDE_CONFIG_DIR/CLAUDE.md" ] && [ -e "$HOME/.claude/CLAUDE.md" ]; then
   mkdir -p "$CLAUDE_CONFIG_DIR"
   ln -s "$HOME/.claude/CLAUDE.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
 fi
