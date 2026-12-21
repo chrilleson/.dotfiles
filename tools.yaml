@@ -283,6 +283,26 @@ pass-cli:
     windows:
       - if exist "%USERPROFILE%\.local\bin\pass-cli.exe" del "%USERPROFILE%\.local\bin\pass-cli.exe"
 
+# Web browser in the terminal. No brew or AUR package, so the official script installs
+# it: the app into ~/.local/share/terminal-browser, a launcher into ~/.local/bin. Running
+# the script again installs the latest version; upgrades skip its first-run setup.
+terminal-browser:
+  install:
+    macos: &terminal-browser-install
+      - "[ -x ~/.local/bin/terminal-browser ] || curl -fsSL https://terminal-browser.sh/install | bash"
+    linux: *terminal-browser-install
+  check:
+    macos: &terminal-browser-check "[ -x ~/.local/bin/terminal-browser ]"
+    linux: *terminal-browser-check
+  upgrade:
+    macos: &terminal-browser-upgrade
+      - curl -fsSL https://terminal-browser.sh/install | TERMINAL_BROWSER_SKIP_SETUP=1 bash
+    linux: *terminal-browser-upgrade
+  reset:
+    macos: &terminal-browser-reset
+      - rm -rf ~/.local/share/terminal-browser ~/.local/bin/terminal-browser
+    linux: *terminal-browser-reset
+
 7zip:
   windows: [7zip]
 
